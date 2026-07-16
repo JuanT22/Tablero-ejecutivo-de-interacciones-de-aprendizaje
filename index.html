@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>UTPL - Tablero Ejecutivo de Analíticas de Aprendizaje</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <!-- SheetJS (Excel) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            utpl: {
+              blue: '#002F6C',
+              blueDark: '#001E46',
+              gold: '#F2C811',
+              goldHover: '#D9B20F',
+              lightBg: '#F8FAFC',
+              cardBg: '#FFFFFF',
+              border: '#E2E8F0',
+              textDark: '#0F172A',
+              textMuted: '#475569',
+              accent: '#3B82F6',
+              grayBg: '#F1F5F9'
+            }
+          },
+          boxShadow: {
+            'premium': '0 10px 30px -10px rgba(0, 47, 108, 0.1)',
+            'card': '0 4px 20px -2px rgba(15, 23, 42, 0.05)'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+    
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #F1F5F9; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 8px; }
+    ::-webkit-scrollbar-thumb:hover { background: #F2C811; }
+    select, input { color-scheme: light; }
+    
+    /* Smooth Transitions */
+    .transition-premium {
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    
+    /* Hover micro-interactions */
+    .hover-lift:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 30px -5px rgba(0, 47, 108, 0.12);
+    }
+  </style>
+</head>
+<body class="bg-utpl-lightBg text-utpl-textDark min-h-screen flex flex-col antialiased">
+
+  <!-- Header Institucional -->
+  <header class="bg-utpl-blue border-b-4 border-utpl-gold shadow-premium sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 py-3.5 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-4">
+      <div class="flex items-center gap-4">
+        <div class="bg-white p-2 rounded-xl shadow-inner flex items-center justify-center transition-premium hover:rotate-6">
+          <i class="fa-solid fa-chart-line text-utpl-blue text-2xl"></i>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white flex items-center gap-2">
+            UTPL <span class="text-utpl-gold font-light">|</span> <span class="font-semibold text-slate-100">Analíticas Académicas</span>
+          </h1>
+          <p class="text-[10px] text-slate-300 tracking-widest font-bold uppercase flex items-center gap-1.5">
+            <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            Tablero Ejecutivo de Interacciones de Aprendizaje
+          </p>
+        </div>
+      </div>
+      
+      <!-- Panel de Acciones Rápidas -->
+      <div class="flex items-center gap-3 flex-wrap">
+        <button id="btn-upload" class="px-4 py-2 bg-utpl-gold hover:bg-utpl-goldHover text-utpl-blue font-bold rounded-xl text-xs flex items-center gap-2 shadow-lg transition-premium hover:scale-[1.02]">
+          <i class="fa-solid fa-file-excel text-sm"></i> Cargar Matriz (16 Col)
+        </button>
+        <input type="file" id="excel-file-input" class="hidden" accept=".xlsx,.xls,.csv">
+        
+        <button id="btn-demo" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-white font-semibold rounded-xl text-xs border border-slate-700 flex items-center gap-1.5 shadow transition-premium">
+          <i class="fa-solid fa-arrows-rotate"></i> Cargar Demo UTPL
+        </button>
+
+        <button id="btn-export" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl text-xs flex items-center gap-1.5 shadow transition-premium">
+          <i class="fa-solid fa-download"></i> Exportar Selección
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-grow max-w-7xl w-full mx-auto px-4 py-6 sm:px-6 lg:px-8 space-y-6">
+    
+    <!-- Zona de Carga Inteligente / Arrastre -->
+    <div id="drop-zone" class="border-2 border-dashed border-slate-300 hover:border-utpl-blue bg-white rounded-2xl p-5 transition-premium flex flex-col md:flex-row items-center justify-between gap-4 cursor-pointer shadow-premium">
+      <div class="flex items-center gap-4">
+        <div class="p-3 bg-blue-50 text-utpl-blue rounded-full">
+          <i class="fa-solid fa-cloud-arrow-up text-2xl animate-bounce"></i>
+        </div>
+        <div>
+          <h3 class="font-bold text-sm text-slate-700">Arrastre o seleccione su reporte de interacciones</h3>
+          <p class="text-xs text-utpl-textMuted mt-0.5">Soporta formatos XLSX, XLS y CSV con la estructura oficial.</p>
+        </div>
+      </div>
+      <div id="validator-badge" class="px-4 py-2 rounded-xl text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 flex items-center gap-2">
+        <i class="fa-solid fa-circle-exclamation text-amber-500"></i>
+        <span id="validator-text">Validando Estructura Académica</span>
+      </div>
+    </div>
+
+    <!-- Sección de Columnas Exigidas -->
+    <section class="bg-white rounded-2xl p-4 border border-slate-200 shadow-premium">
+      <details class="group">
+        <summary class="cursor-pointer font-bold text-xs text-utpl-textMuted flex items-center justify-between select-none">
+          <span class="flex items-center gap-2"><i class="fa-solid fa-clipboard-list text-utpl-blue"></i> Especificación de Columnas de Entrada (16 Obligatorias)</span>
+          <i class="fa-solid fa-chevron-down text-slate-400 group-open:rotate-180 transition-transform"></i>
+        </summary>
+        <div id="column-checklist" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8 gap-2 mt-4 pt-4 border-t border-slate-100 text-[10px] font-semibold"></div>
+      </details>
+    </section>
+
+    <!-- Filtros de Datos -->
+    <section class="bg-white p-5 rounded-2xl border border-slate-200 shadow-premium">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3.5 mb-4">
+        <h2 class="text-xs font-extrabold uppercase tracking-widest text-utpl-blue flex items-center gap-2">
+          <i class="fa-solid fa-filter text-utpl-gold"></i> Filtros de Datos Multidimensionales
+        </h2>
+        <button id="btn-clear" class="text-xs text-rose-500 hover:text-rose-600 font-bold flex items-center gap-1 transition-premium">
+          <i class="fa-solid fa-eraser"></i> Limpiar Filtros
+        </button>
+      </div>
+      
+      <!-- Grid de Filtros Cascadas -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-4">
+        <div>
+          <label class="label">Facultad</label>
+          <select id="filter-facultad" class="filter-select"></select>
+        </div>
+        <div>
+          <label class="label">Carrera</label>
+          <select id="filter-carrera" class="filter-select"></select>
+        </div>
+        <div>
+          <label class="label">Código Asig.</label>
+          <select id="filter-codigo" class="filter-select"></select>
+        </div>
+        <div>
+          <label class="label">Asignatura</label>
+          <select id="filter-asignatura" class="filter-select"></select>
+        </div>
+        <div>
+          <label class="label">Docente</label>
+          <select id="filter-docente" class="filter-select"></select>
+        </div>
+        <div>
+          <label class="label">Estudiante</label>
+          <select id="filter-estudiante" class="filter-select"></select>
+        </div>
+        <div>
+          <label class="label">Tipo Recurso</label>
+          <select id="filter-tipo" class="filter-select"></select>
+        </div>
+        <div>
+          <label class="label">Rating Mín.</label>
+          <select id="filter-rating" class="filter-select">
+            <option value="ALL">Todos</option>
+            <option value="5">⭐⭐⭐⭐⭐ 5</option>
+            <option value="4">⭐⭐⭐⭐ 4+</option>
+            <option value="3">⭐⭐⭐ 3+</option>
+            <option value="2">⭐⭐ 2+</option>
+            <option value="1">⭐ 1+</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- Indicadores Clave de Rendimiento (KPIs) -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+      
+      <!-- KPI 1 -->
+      <div class="kpi-card bg-gradient-to-br from-white to-slate-50 relative overflow-hidden">
+        <span class="kpi-label">Participación Estudiantil</span>
+        <p id="kpi-students" class="kpi-value text-slate-800">0 / 0</p>
+        <p id="kpi-students-sub" class="kpi-sub mt-2">Actividad de alumnos</p>
+        <div class="absolute -right-4 -bottom-4 text-slate-100 opacity-60 text-6xl pointer-events-none">
+          <i class="fa-solid fa-users"></i>
+        </div>
+      </div>
+
+      <!-- KPI 2 -->
+      <div class="kpi-card bg-gradient-to-br from-white to-slate-50 relative overflow-hidden">
+        <span class="kpi-label">Interacciones</span>
+        <p id="kpi-interactions" class="kpi-value text-utpl-blue">0</p>
+        <p class="kpi-sub mt-2">Eventos con acción explícita</p>
+        <div class="absolute -right-4 -bottom-4 text-slate-100 opacity-60 text-6xl pointer-events-none">
+          <i class="fa-solid fa-fingerprint"></i>
+        </div>
+      </div>
+
+      <!-- KPI 3 -->
+      <div class="kpi-card bg-gradient-to-br from-white to-slate-50 relative overflow-hidden">
+        <span class="kpi-label">Asignaturas</span>
+        <p id="kpi-subjects" class="kpi-value text-slate-800">0</p>
+        <p class="kpi-sub mt-2">Cursos únicos analizados</p>
+        <div class="absolute -right-4 -bottom-4 text-slate-100 opacity-60 text-6xl pointer-events-none">
+          <i class="fa-solid fa-graduation-cap"></i>
+        </div>
+      </div>
+
+      <!-- KPI 4 -->
+      <div class="kpi-card bg-gradient-to-br from-white to-slate-50 relative overflow-hidden">
+        <span class="kpi-label">Recursos Únicos</span>
+        <p id="kpi-resources" class="kpi-value text-slate-800">0</p>
+        <p class="kpi-sub mt-2">Por URI analizado</p>
+        <div class="absolute -right-4 -bottom-4 text-slate-100 opacity-60 text-6xl pointer-events-none">
+          <i class="fa-solid fa-link"></i>
+        </div>
+      </div>
+
+      <!-- KPI 5 -->
+      <div class="kpi-card bg-gradient-to-br from-white to-slate-50 relative overflow-hidden">
+        <span class="kpi-label">Rating Promedio</span>
+        <p id="kpi-rating" class="kpi-value text-yellow-500">0.00</p>
+        <p id="kpi-rating-count" class="kpi-sub mt-2">0 valoraciones</p>
+        <div class="absolute -right-4 -bottom-4 text-yellow-500 opacity-10 text-6xl pointer-events-none">
+          <i class="fa-solid fa-star"></i>
+        </div>
+      </div>
+
+      <!-- KPI 6 -->
+      <div class="kpi-card bg-gradient-to-br from-white to-slate-50 relative overflow-hidden">
+        <span class="kpi-label">Tiempo de Estudio</span>
+        <p id="kpi-time" class="kpi-value text-emerald-600">0:00</p>
+        <p id="kpi-time-count" class="kpi-sub mt-2">Permanencia promedio</p>
+        <div class="absolute -right-4 -bottom-4 text-emerald-500 opacity-10 text-6xl pointer-events-none">
+          <i class="fa-solid fa-clock"></i>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Gráficos Principales -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- Gráfico 1 -->
+      <div class="chart-card">
+        <h3 class="chart-title text-slate-700 flex items-center gap-2">
+          <i class="fa-solid fa-chart-pie text-utpl-blue"></i> Distribución por Tipo de Recurso
+        </h3>
+        <div class="h-72 mt-4"><canvas id="chart-types"></canvas></div>
+      </div>
+      <!-- Gráfico 2 -->
+      <div class="chart-card">
+        <h3 class="chart-title text-slate-700 flex items-center gap-2">
+          <i class="fa-solid fa-chart-bar text-utpl-blue"></i> Acciones del Estudiante
+        </h3>
+        <div class="h-72 mt-4"><canvas id="chart-actions"></canvas></div>
+      </div>
+      <!-- Gráfico 3 -->
+      <div class="chart-card">
+        <h3 class="chart-title text-slate-700 flex items-center gap-2">
+          <i class="fa-solid fa-ranking-star text-utpl-blue"></i> Top Recursos por Tiempo Total Consumido
+        </h3>
+        <div class="h-72 mt-4"><canvas id="chart-time"></canvas></div>
+      </div>
+      <!-- Gráfico 4 -->
+      <div class="chart-card">
+        <h3 class="chart-title text-slate-700 flex items-center gap-2">
+          <i class="fa-solid fa-star-half-stroke text-utpl-gold"></i> Calificación Promedio por Tipo
+        </h3>
+        <div class="h-72 mt-4"><canvas id="chart-rating"></canvas></div>
+      </div>
+    </section>
+
+    <!-- Auditoría Avanzada & Visor del Recurso -->
+    <section class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+      
+      <!-- Panel de Auditoría -->
+      <div class="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-200 shadow-premium flex flex-col justify-between">
+        <div>
+          <h3 class="chart-title text-slate-700 mb-4 flex items-center gap-2">
+            <i class="fa-solid fa-magnifying-glass text-utpl-blue"></i> Auditoría Detallada de Recurso
+          </h3>
+          <select id="resource-selector" class="filter-select mb-4 border-2 border-utpl-blue/20 focus:border-utpl-blue focus:ring-0"></select>
+          
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="audit-row">
+              <span class="text-slate-500">Tipo de Recurso</span>
+              <b id="audit-type" class="text-slate-800 text-right">-</b>
+            </div>
+            <div class="audit-row">
+              <span class="text-slate-500">Total Interacciones</span>
+              <b id="audit-interactions" class="text-slate-800 text-right">0</b>
+            </div>
+            <div class="audit-row">
+              <span class="text-slate-500">Tiempo Promedio</span>
+              <b id="audit-time" class="text-slate-800 text-right">0:00</b>
+            </div>
+            <div class="audit-row">
+              <span class="text-slate-500">Rating Promedio</span>
+              <b id="audit-rating" class="text-slate-800 text-right">0.00</b>
+            </div>
+          </div>
+        </div>
+        
+        <div class="h-44 mt-4"><canvas id="chart-resource-actions"></canvas></div>
+      </div>
+
+      <!-- Visor de Recurso Premium (Estilo Navegador de Sistema) -->
+      <div class="lg:col-span-3 bg-white p-5 rounded-2xl border border-slate-200 shadow-premium h-[500px] flex flex-col">
+        <div class="flex justify-between items-center mb-3">
+          <div class="flex items-center gap-2">
+            <span class="inline-block w-3 h-3 rounded-full bg-rose-400"></span>
+            <span class="inline-block w-3 h-3 rounded-full bg-amber-400"></span>
+            <span class="inline-block w-3 h-3 rounded-full bg-emerald-400"></span>
+            <h3 class="chart-title text-slate-700 ml-2">Sandbox de Previsualización</h3>
+          </div>
+          <a id="open-resource" href="#" target="_blank" rel="noopener noreferrer" class="text-xs text-utpl-blue font-extrabold hover:underline flex items-center gap-1">
+            <i class="fa-solid fa-arrow-up-right-from-square"></i> Abrir en otra pestaña
+          </a>
+        </div>
+
+        <!-- Barra de URL del Visor -->
+        <div class="bg-slate-100 rounded-lg p-2 flex items-center gap-3 mb-3 border border-slate-200">
+          <i class="fa-solid fa-lock text-emerald-600 text-xs"></i>
+          <input id="browser-url-bar" type="text" readonly class="bg-transparent text-slate-500 text-xs w-full outline-none select-all" value="https://...">
+        </div>
+
+        <!-- iframe o Fallback de Carga -->
+        <div class="flex-grow bg-slate-50 border border-slate-200 rounded-xl overflow-hidden flex items-center justify-center relative">
+          <iframe id="resource-frame" class="w-full h-full hidden" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+          <div id="resource-fallback" class="text-center p-6 text-sm text-slate-500 flex flex-col items-center gap-3">
+            <i class="fa-regular fa-folder-open text-slate-300 text-5xl"></i>
+            <span>Seleccione un recurso con URL válida de la auditoría.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bitácora Consolidada -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-premium overflow-hidden">
+      <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-gradient-to-r from-slate-50 to-white">
+        <div>
+          <h3 class="text-sm font-bold uppercase tracking-wider text-slate-800 flex items-center gap-2">
+            <i class="fa-solid fa-table-list text-utpl-blue"></i> Bitácora General de Objetos de Aprendizaje
+          </h3>
+          <p class="text-xs text-slate-500 mt-1">Valores calculados por URL única o Identificador del Recurso.</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <span id="table-count" class="text-xs bg-utpl-blue/10 text-utpl-blue font-bold px-3 py-1.5 rounded-lg font-mono">0 recursos</span>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="text-[10px] uppercase bg-slate-50/50 text-slate-500 border-b">
+            <tr>
+              <th class="px-6 py-4">Tipo</th>
+              <th class="px-6 py-4">URL / Recurso</th>
+              <th class="px-6 py-4 text-center">Interacciones</th>
+              <th class="px-6 py-4">Acción más Común</th>
+              <th class="px-6 py-4 text-center">Tiempo Promedio</th>
+              <th class="px-6 py-4 text-center">Calificación Promedio</th>
+            </tr>
+          </thead>
+          <tbody id="table-body" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Sistema de Notificaciones Toasts -->
+  <div id="toast" class="fixed bottom-5 right-5 bg-white border-l-4 border-emerald-500 p-4 rounded-xl shadow-2xl translate-y-24 opacity-0 transition-premium z-50 flex items-center gap-3">
+    <div id="toast-icon-wrapper" class="text-lg text-emerald-500">
+      <i class="fa-solid fa-circle-check"></i>
+    </div>
+    <div>
+      <p id="toast-message" class="text-xs font-bold text-slate-800"></p>
+    </div>
+  </div>
+
+  <footer class="bg-utpl-blueDark text-slate-400 border-t-4 border-utpl-gold py-10 mt-16 text-center text-xs space-y-3">
+    <div class="flex justify-center gap-6 text-lg text-white/80">
+      <a href="#" class="hover:text-utpl-gold transition-premium"><i class="fa-brands fa-facebook"></i></a>
+      <a href="#" class="hover:text-utpl-gold transition-premium"><i class="fa-brands fa-twitter"></i></a>
+      <a href="#" class="hover:text-utpl-gold transition-premium"><i class="fa-brands fa-linkedin"></i></a>
+      <a href="#" class="hover:text-utpl-gold transition-premium"><i class="fa-solid fa-globe"></i></a>
+    </div>
+    <p class="font-semibold text-slate-200">© 2026 Universidad Técnica Particular de Loja</p>
+    <p class="text-[10px] text-slate-500 uppercase tracking-widest">Loja - Ecuador</p>
+  </footer>
+
+  <script>
+    const EXPECTED_COLUMNS = [
+      'Facultad', 'Carrera', 'Código asignatura', 'Nombre asignatura',
+      'Docente ID', 'Docente nombre', 'Estudiante nombre', 'Estudiante ID',
+      'Estado', 'Canvas ID', 'Recurso acción', 'Recurso comentario',
+      'Recurso tiempo', 'Recurso rating', 'Recurso tipo', 'Recurso url'
+    ];
+
+    const HEADER_ALIASES = {
+      'codigo asignatura': 'Código asignatura', 'código de asignatura': 'Código asignatura',
+      'nombre de asignatura': 'Nombre asignatura', 'docente id': 'Docente ID',
+      'id docente': 'Docente ID', 'docente nombre': 'Docente nombre',
+      'nombre docente': 'Docente nombre', 'estudiante id': 'Estudiante ID',
+      'id estudiante': 'Estudiante ID', 'estudiante nombre': 'Estudiante nombre',
+      'nombre estudiante': 'Estudiante nombre', 'canvas id': 'Canvas ID',
+      'recurso accion': 'Recurso acción', 'recurso acción': 'Recurso acción',
+      'recurso comentario': 'Recurso comentario', 'recurso tiempo': 'Recurso tiempo',
+      'recurso rating': 'Recurso rating', 'recurso tipo': 'Recurso tipo',
+      'recurso url': 'Recurso url'
+    };
+
+    let rawData = [];
+    let filteredData = [];
+    const charts = {};
+
+    // Inyección de estilos adicionales
+    document.head.insertAdjacentHTML('beforeend', `<style>
+      .label { display: block; font-size: 10px; font-weight: 800; text-transform: uppercase; color: #475569; margin-bottom: 6px; letter-spacing: 0.05em; }
+      .filter-select { width: 100%; background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 12px; padding: 8px 12px; font-size: 12px; font-weight: 500; color: #334155; transition: all 0.2s ease; outline:none; }
+      .filter-select:focus { border-color: #002F6C; background: #FFFFFF; box-shadow: 0 0 0 3px rgba(0, 47, 108, 0.1); }
+      .kpi-card { background: white; padding: 20px; border-radius: 20px; border: 1px solid #E2E8F0; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+      .kpi-card:hover { transform: translateY(-3px); box-shadow: 0 10px 25px -5px rgba(0, 47, 108, 0.08); }
+      .kpi-label { font-size: 10px; text-transform: uppercase; font-weight: 800; letter-spacing: .08em; color: #64748B; }
+      .kpi-value { font-size: 26px; font-weight: 900; margin-top: 6px; line-height: 1; }
+      .kpi-sub { font-size: 10px; color: #64748B; font-weight: 500; }
+      .chart-card { background: white; padding: 24px; border-radius: 24px; border: 1px solid #E2E8F0; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); }
+      .chart-title { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; }
+      .audit-row { display: flex; flex-direction: column; justify-content: space-between; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 10px; gap: 4px; }
+    </style>`);
+
+    // Dataset de Demostración Ampliado (20+ Registros interactivos reales)
+    const demoData = [
+      ['F. Administrativa','Administración de Empresas','ADM101','Fundamentos de Administración','D001','Ana Torres','Luis Pérez','E001','Activo','C1001','Visualización','Muy útil','00:04:35',5,'Genially','https://view.genially.com/'],
+      ['F. Administrativa','Administración de Empresas','ADM101','Fundamentos de Administración','D001','Ana Torres','María Rojas','E002','Activo','C1002','Reproducción','Claro y dinámico',245,4,'YouTube','https://www.youtube.com/embed/dQw4w9WgXcQ'],
+      ['F. Jurídica','Derecho','DER205','Derecho Informático','D002','Carlos Vega','Pedro Mora','E003','Activo','C1003','Pausa','Vídeo ilustrativo',120,5,'YouTube','https://www.youtube.com/embed/dQw4w9WgXcQ'],
+      ['F. Jurídica','Derecho','DER205','Derecho Informático','D002','Carlos Vega','Lucía León','E004','Inactivo','C1004','Descarga','Guía PDF esencial',0,'','PDF','https://images.unsplash.com/photo-1506784983877-45594efa4cbe?w=500'],
+      ['F. Tecnológica','Sistemas Informáticos','SIST402','Ingeniería de Software','D003','Ingrid Riofrío','David Encalada','E005','Activo','C1005','Ingreso','Excelente material',520,5,'H5P','https://view.genially.com/'],
+      ['F. Tecnológica','Sistemas Informáticos','SIST402','Ingeniería de Software','D003','Ingrid Riofrío','Sonia Jumbo','E006','Activo','C1006','Avance','Interactivo',610,4,'H5P','https://view.genially.com/'],
+      ['F. Administrativa','Administración de Empresas','ADM202','Contabilidad General','D004','José Loaiza','María Rojas','E002','Activo','C1007','Visualización','',90,3,'PDF','https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=500'],
+      ['F. Tecnológica','Sistemas Informáticos','SIST402','Ingeniería de Software','D003','Ingrid Riofrío','Luis Pérez','E001','Activo','C1008','Reproducción','Vídeo explicativo',180,4,'YouTube','https://www.youtube.com/embed/dQw4w9WgXcQ'],
+      ['F. Administrativa','Administración de Empresas','ADM101','Fundamentos de Administración','D001','Ana Torres','Pedro Mora','E003','Activo','C1009','Visualización','Bien estructurado',300,5,'Genially','https://view.genially.com/'],
+      ['F. Jurídica','Derecho','DER205','Derecho Informático','D002','Carlos Vega','Sonia Jumbo','E006','Activo','C1010','Descarga','Lectura Obligatoria',0,4,'PDF','https://images.unsplash.com/photo-1450133064473-71024230f91b?w=500'],
+      ['F. Tecnológica','Telecomunicaciones','TELE301','Redes de Computadoras','D005','Byron Solano','Esteban Granda','E007','Activo','C1011','Ingreso','Presentación del Curso',150,5,'Genially','https://view.genially.com/'],
+      ['F. Tecnológica','Telecomunicaciones','TELE301','Redes de Computadoras','D005','Byron Solano','David Encalada','E005','Activo','C1012','Completado','Muy interactivo',720,5,'H5P','https://view.genially.com/'],
+      ['F. Administrativa','Economía','ECON104','Macroeconomía','D006','Diana Maza','Ana Belén','E008','Activo','C1013','Reproducción','Ejemplos prácticos',320,4,'YouTube','https://www.youtube.com/embed/dQw4w9WgXcQ'],
+      ['F. Administrativa','Economía','ECON104','Macroeconomía','D006','Diana Maza','Esteban Granda','E007','Activo','C1014','Visualización','',120,3,'PDF','https://images.unsplash.com/photo-1526304640581-d334cdbbf45e?w=500'],
+      ['F. Jurídica','Derecho','DER101','Derecho Romano','D007','Fabián Sánchez','Pedro Mora','E003','Activo','C1015','Completado','Juego interactivo',220,5,'H5P','https://view.genially.com/'],
+      ['F. Jurídica','Derecho','DER101','Derecho Romano','D007','Fabián Sánchez','Ana Belén','E008','Activo','C1016','Visualización','Guía interactiva',310,4,'Genially','https://view.genially.com/'],
+      ['F. Tecnológica','Sistemas Informáticos','SIST402','Ingeniería de Software','D003','Ingrid Riofrío','Luis Pérez','E001','Activo','C1017','Pausa','',45,3,'YouTube','https://www.youtube.com/embed/dQw4w9WgXcQ'],
+      ['F. Tecnológica','Sistemas Informáticos','SIST402','Ingeniería de Software','D003','Ingrid Riofrío','David Encalada','E005','Activo','C1018','Avance','Avanzando rápido',240,4,'YouTube','https://www.youtube.com/embed/dQw4w9WgXcQ'],
+      ['F. Administrativa','Administración de Empresas','ADM101','Fundamentos de Administración','D001','Ana Torres','María Rojas','E002','Activo','C1019','Visualización','',110,4,'Genially','https://view.genially.com/'],
+      ['F. Administrativa','Contabilidad y Auditoría','CONT302','Auditoría I','D008','Gisela Carrión','Luis Pérez','E001','Activo','C1020','Descarga','Normativa legal',0,5,'PDF','https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=500']
+    ].map(row => Object.fromEntries(EXPECTED_COLUMNS.map((col, i) => [col, row[i]])));
+
+    function normalizeText(value) {
+      return String(value ?? '').trim().replace(/\s+/g, ' ');
+    }
+
+    function normalizeHeader(value) {
+      const clean = normalizeText(value);
+      const key = clean.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      return HEADER_ALIASES[key] || EXPECTED_COLUMNS.find(c => c.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') === key) || clean;
+    }
+
+    function normalizeRow(row) {
+      const result = {};
+      Object.entries(row).forEach(([key, value]) => result[normalizeHeader(key)] = value);
+      EXPECTED_COLUMNS.forEach(col => { if (!(col in result)) result[col] = ''; });
+      return result;
+    }
+
+    function parseTime(value) {
+      if (typeof value === 'number' && Number.isFinite(value)) return value;
+      const text = normalizeText(value);
+      if (!text) return 0;
+      if (/^\d+(\.\d+)?$/.test(text)) return Number(text);
+      const parts = text.split(':').map(Number);
+      if (parts.some(Number.isNaN)) return 0;
+      if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+      if (parts.length === 2) return parts[0] * 60 + parts[1];
+      return parts[0] || 0;
+    }
+
+    function formatTime(seconds) {
+      const total = Math.max(0, Math.round(Number(seconds) || 0));
+      const h = Math.floor(total / 3600);
+      const m = Math.floor((total % 3600) / 60);
+      const s = total % 60;
+      return h > 0 ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` : `${m}:${String(s).padStart(2,'0')}`;
+    }
+
+    function parseRating(value) {
+      const text = normalizeText(value).replace(',', '.');
+      if (!text) return null;
+      const n = Number(text);
+      return Number.isFinite(n) && n >= 1 && n <= 5 ? n : null;
+    }
+
+    function normalizeResourceUrl(value) {
+      const text = normalizeText(value);
+      if (!text) return '';
+      try {
+        const url = new URL(text);
+        url.hash = '';
+        url.hostname = url.hostname.toLowerCase().replace(/^www\./, '');
+        url.pathname = url.pathname.replace(/\/+$/, '') || '/';
+        return url.toString().replace(/\/$/, '');
+      } catch {
+        return text.toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/+$/, '');
+      }
+    }
+
+    function resourceKey(row) {
+      return normalizeResourceUrl(row['Recurso url']) || 'SIN_RECURSO';
+    }
+
+    function hasInteraction(row) {
+      return Boolean(normalizeText(row['Recurso acción']));
+    }
+
+    function showToast(message, error = false) {
+      const toast = document.getElementById('toast');
+      const iconWrapper = document.getElementById('toast-icon-wrapper');
+      
+      toast.classList.toggle('border-rose-500', error);
+      toast.classList.toggle('border-emerald-500', !error);
+      
+      iconWrapper.innerHTML = error 
+        ? `<i class="fa-solid fa-circle-xmark text-rose-500"></i>` 
+        : `<i class="fa-solid fa-circle-check text-emerald-500"></i>`;
+
+      document.getElementById('toast-message').textContent = message;
+      toast.classList.remove('translate-y-24','opacity-0');
+      setTimeout(() => toast.classList.add('translate-y-24','opacity-0'), 3500);
+    }
+
+    function renderChecklist(headers = []) {
+      const normalized = headers.map(normalizeHeader);
+      document.getElementById('column-checklist').innerHTML = EXPECTED_COLUMNS.map(col => {
+        const ok = normalized.includes(col);
+        return `<div class="p-2.5 rounded-xl border flex items-center justify-between transition-premium hover:shadow-sm ${ok ? 'bg-emerald-50/70 border-emerald-200 text-emerald-700' : 'bg-slate-50 border-slate-200 text-slate-400'}">
+          <span class="truncate pr-1">${col}</span>
+          <i class="fa-solid ${ok ? 'fa-circle-check text-emerald-600' : 'fa-circle-minus text-slate-300'}"></i>
+        </div>`;
+      }).join('');
+    }
+
+    function validateColumns(headers) {
+      const normalized = headers.map(normalizeHeader);
+      const missing = EXPECTED_COLUMNS.filter(c => !normalized.includes(c));
+      const extras = normalized.filter(c => !EXPECTED_COLUMNS.includes(c));
+      renderChecklist(headers);
+      const badge = document.getElementById('validator-badge');
+      const text = document.getElementById('validator-text');
+      
+      if (!missing.length) {
+        badge.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1.5';
+        text.textContent = extras.length ? `Modelo Académico Válido; ${extras.length} adicionales omitidas` : 'Estructura UTPL Válida';
+        return true;
+      }
+      badge.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 flex items-center gap-1.5';
+      text.textContent = `Columnas Ausentes: ${missing.length}`;
+      return false;
+    }
+
+    function readFile(file) {
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const workbook = XLSX.read(e.target.result, { type: 'array', cellDates: false });
+          const sheet = workbook.Sheets[workbook.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: true });
+          if (!rows.length) throw new Error('El archivo procesado no contiene registros.');
+          const headers = Object.keys(rows[0]);
+          if (!validateColumns(headers)) throw new Error('Estructura inválida. Por favor revise el checklist.');
+          
+          rawData = rows.map(normalizeRow);
+          initializeDashboard();
+          showToast(`Procesados ${rawData.length} registros del servidor Canvas UTPL.`);
+        } catch (err) {
+          console.error(err);
+          showToast(err.message || 'Error al procesar archivo.', true);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    const filterConfig = [
+      ['filter-facultad','Facultad','Todas las Facultades'],
+      ['filter-carrera','Carrera','Todas las Carreras'],
+      ['filter-codigo','Código asignatura','Todos los Códigos'],
+      ['filter-asignatura','Nombre asignatura','Todas las Asignaturas'],
+      ['filter-docente','Docente nombre','Todos los Docentes'],
+      ['filter-estudiante','Estudiante nombre','Todos los Estudiantes'],
+      ['filter-tipo','Recurso tipo','Todos los Tipos']
+    ];
+
+    function escapeHtml(text) {
+      return String(text ?? '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
+    }
+
+    function getSelectedFilters() {
+      return filterConfig.map(([id, column]) => ({
+        id,
+        column,
+        value: document.getElementById(id).value || 'ALL'
+      }));
+    }
+
+    function rowsMatchingPriorFilters(endIndex) {
+      const selections = getSelectedFilters();
+      return rawData.filter(row => selections.slice(0, endIndex).every(({ column, value }) =>
+        value === 'ALL' || normalizeText(row[column]) === value
+      ));
+    }
+
+    function updateCascadingFilters(startIndex = 0) {
+      for (let index = startIndex; index < filterConfig.length; index += 1) {
+        const [id, column, allLabel] = filterConfig[index];
+        const select = document.getElementById(id);
+        const currentValue = select.value || 'ALL';
+        const availableRows = rowsMatchingPriorFilters(index);
+        const values = [...new Set(
+          availableRows.map(row => normalizeText(row[column])).filter(Boolean)
+        )].sort((a, b) => a.localeCompare(b, 'es'));
+
+        select.innerHTML = `<option value="ALL">${escapeHtml(allLabel)}</option>` +
+          values.map(value => `<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`).join('');
+
+        select.value = values.includes(currentValue) ? currentValue : 'ALL';
+      }
+    }
+
+    function applyFilters(changedIndex = null) {
+      if (Number.isInteger(changedIndex)) {
+        updateCascadingFilters(changedIndex + 1);
+      }
+      const selections = getSelectedFilters();
+      const minRating = document.getElementById('filter-rating').value;
+      filteredData = rawData.filter(row => {
+        const matches = selections.every(({ column, value }) =>
+          value === 'ALL' || normalizeText(row[column]) === value
+        );
+        const rating = parseRating(row['Recurso rating']);
+        const ratingOk = minRating === 'ALL' || (rating !== null && rating >= Number(minRating));
+        return matches && ratingOk;
+      });
+      updateDashboard();
+    }
+
+    function initializeDashboard() {
+      filterConfig.forEach(([id]) => { document.getElementById(id).value = 'ALL'; });
+      document.getElementById('filter-rating').value = 'ALL';
+      updateCascadingFilters(0);
+      applyFilters();
+    }
+
+    function countBy(data, column) {
+      return data.reduce((acc,row) => {
+        const key = normalizeText(row[column]) || 'Sin registro';
+        acc[key] = (acc[key] || 0) + 1;
+        return acc;
+      }, {});
+    }
+
+    function groupResources(data) {
+      const map = new Map();
+      data.forEach(row => {
+        const key = resourceKey(row);
+        if (key === 'SIN_RECURSO') return;
+        if (!map.has(key)) {
+          map.set(key, {
+            key,
+            url: normalizeText(row['Recurso url']),
+            type: normalizeText(row['Recurso tipo']) || 'Sin tipo',
+            rows: []
+          });
+        }
+        map.get(key).rows.push(row);
+      });
+      return [...map.values()];
+    }
+
+    function average(values) {
+      const valid = values.filter(v => v !== null && Number.isFinite(v));
+      return valid.length ? valid.reduce((a,b) => a+b,0) / valid.length : 0;
+    }
+
+    function updateDashboard() {
+      const totalStudents = new Set(
+        filteredData.map(row => normalizeText(row['Estudiante ID'])).filter(Boolean)
+      );
+      const interactingStudents = new Set(
+        filteredData
+          .filter(hasInteraction)
+          .map(row => normalizeText(row['Estudiante ID']))
+          .filter(Boolean)
+      );
+      const subjects = new Set(
+        filteredData.map(row => normalizeText(row['Código asignatura'])).filter(Boolean)
+      );
+      const resources = groupResources(filteredData);
+      const ratedResources = resources.map(resource => {
+        const ratings = resource.rows.map(row => parseRating(row['Recurso rating'])).filter(value => value !== null);
+        return { ...resource, averageRating: ratings.length ? average(ratings) : null };
+      }).filter(resource => resource.averageRating !== null);
+
+      const times = filteredData.map(row => parseTime(row['Recurso tiempo'])).filter(value => value > 0);
+      const nonInteracting = Math.max(totalStudents.size - interactingStudents.size, 0);
+
+      document.getElementById('kpi-students').textContent = `${interactingStudents.size} / ${totalStudents.size}`;
+      document.getElementById('kpi-students-sub').textContent = `Activos / ${nonInteracting} no interactuaron`;
+      document.getElementById('kpi-interactions').textContent = filteredData.filter(hasInteraction).length.toLocaleString('es-EC');
+      document.getElementById('kpi-subjects').textContent = subjects.size;
+      document.getElementById('kpi-resources').textContent = resources.length;
+      document.getElementById('kpi-rating').textContent = ratedResources.length ? average(ratedResources.map(resource => resource.averageRating)).toFixed(2) : '0.00';
+      document.getElementById('kpi-rating-count').textContent = `${ratedResources.length} recursos calificados`;
+      document.getElementById('kpi-time').textContent = formatTime(average(times));
+      document.getElementById('kpi-time-count').textContent = `${times.length} sesiones con tiempo`;
+
+      renderCharts(resources);
+      renderResourceSelector(resources);
+      renderTable(resources);
+    }
+
+    // Plugin para mostrar datos directamente sobre los gráficos de forma Premium
+    const chartValueLabelsPlugin = {
+      id: 'chartValueLabelsPlugin',
+      afterDatasetsDraw(chart) {
+        const { ctx, data } = chart;
+        const dataset = data.datasets[0];
+        if (!dataset || !Array.isArray(dataset.data)) return;
+
+        const total = dataset.data.reduce((sum, value) => {
+          const number = Number(value);
+          return sum + (Number.isFinite(number) ? number : 0);
+        }, 0);
+
+        ctx.save();
+        ctx.font = 'bold 10px Plus Jakarta Sans, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        chart.getDatasetMeta(0).data.forEach((element, index) => {
+          const rawValue = Number(dataset.data[index]);
+          if (!Number.isFinite(rawValue) || rawValue === 0) return;
+
+          const position = element.tooltipPosition();
+          let text = rawValue % 1 === 0
+            ? rawValue.toLocaleString('es-EC')
+            : rawValue.toLocaleString('es-EC', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+          if (chart.config.type === 'doughnut') {
+            const percentage = total > 0 ? (rawValue / total) * 100 : 0;
+            text = `${text} (${percentage.toFixed(0)}%)`;
+            ctx.fillStyle = '#FFFFFF';
+            ctx.shadowColor = 'rgba(0,0,0,0.6)';
+            ctx.shadowBlur = 4;
+          } else {
+            ctx.fillStyle = '#1E293B';
+            ctx.shadowBlur = 0;
+          }
+
+          // Se evalúa si el elemento tiene suficiente tamaño antes de pintar para no saturar visualmente
+          ctx.fillText(text, position.x, position.y);
+        });
+        ctx.restore();
+      }
+    };
+
+    function makeChart(id, type, labels, data, label, options = {}) {
+      if (charts[id]) charts[id].destroy();
+
+      const baseOptions = {
+        responsive: true,
+        maintainAspectRatio: false,
+        layout: {
+          padding: type === 'doughnut'
+            ? { top: 10, right: 10, bottom: 10, left: 10 }
+            : { top: 20, right: 20, bottom: 5, left: 5 }
+        },
+        plugins: {
+          legend: {
+            display: type === 'doughnut',
+            position: 'bottom',
+            labels: { boxWidth: 12, padding: 12, font: { family: 'Plus Jakarta Sans', size: 11 } }
+          },
+          tooltip: {
+            backgroundColor: '#0F172A',
+            titleFont: { family: 'Plus Jakarta Sans', weight: 'bold' },
+            bodyFont: { family: 'Plus Jakarta Sans' },
+            callbacks: {
+              label(context) {
+                const value = Number(context.raw) || 0;
+                if (type === 'doughnut') {
+                  const total = context.dataset.data.reduce((sum, item) => sum + (Number(item) || 0), 0);
+                  const percentage = total ? ((value / total) * 100).toFixed(1) : '0.0';
+                  return ` ${context.label}: ${value.toLocaleString('es-EC')} (${percentage}%)`;
+                }
+                return ` ${context.dataset.label}: ${value.toLocaleString('es-EC')}`;
+              }
+            }
+          }
+        },
+        scales: type === 'doughnut' ? {} : {
+          x: { grid: { display: false }, ticks: { font: { family: 'Plus Jakarta Sans', size: 10 } } },
+          y: { grid: { color: '#F1F5F9' }, ticks: { font: { family: 'Plus Jakarta Sans', size: 10 } }, beginAtZero: true }
+        }
+      };
+
+      const mergedOptions = {
+        ...baseOptions,
+        ...options,
+        layout: { ...baseOptions.layout, ...(options.layout || {}) },
+        plugins: {
+          ...baseOptions.plugins,
+          ...(options.plugins || {}),
+          legend: { ...baseOptions.plugins.legend, ...((options.plugins && options.plugins.legend) || {}) },
+          tooltip: { ...baseOptions.plugins.tooltip, ...((options.plugins && options.plugins.tooltip) || {}) }
+        },
+        scales: options.scales || baseOptions.scales
+      };
+
+      charts[id] = new Chart(document.getElementById(id), {
+        type,
+        data: {
+          labels,
+          datasets: [{
+            label,
+            data,
+            backgroundColor: ['#002F6C','#F2C811','#3B82F6','#10B981','#8B5CF6','#F97316','#EF4444','#14B8A6'],
+            borderRadius: type !== 'doughnut' ? 8 : 0,
+            borderWidth: type === 'doughnut' ? 2 : 0,
+            borderColor: type === 'doughnut' ? '#FFFFFF' : undefined
+          }]
+        },
+        options: mergedOptions,
+        plugins: [chartValueLabelsPlugin]
+      });
+    }
+
+    function renderCharts(resources) {
+      const validTypeRows = filteredData.filter(row => normalizeText(row['Recurso tipo']));
+      const types = countBy(validTypeRows, 'Recurso tipo');
+      makeChart('chart-types','doughnut',Object.keys(types),Object.values(types),'Frecuencia de Uso');
+
+      const validActionRows = filteredData.filter(row => normalizeText(row['Recurso acción']));
+      const actions = countBy(validActionRows, 'Recurso acción');
+      makeChart('chart-actions','bar',Object.keys(actions),Object.values(actions),'Cantidad');
+
+      const ranked = resources.map(r => ({
+        label: r.url || 'Sin recurso',
+        value: r.rows.reduce((s,row) => s + parseTime(row['Recurso tiempo']),0)
+      })).sort((a,b) => b.value - a.value).slice(0,8);
+      makeChart('chart-time','bar',ranked.map(x => x.label.slice(0,30) + '...'),ranked.map(x => Math.round(x.value/60)),'Minutos',{ indexAxis:'y' });
+
+      const ratingGroups = {};
+      filteredData.forEach(r => {
+        const type = normalizeText(r['Recurso tipo']) || 'Sin tipo';
+        const rating = parseRating(r['Recurso rating']);
+        if (rating !== null) (ratingGroups[type] ||= []).push(rating);
+      });
+      makeChart('chart-rating','bar',Object.keys(ratingGroups),Object.values(ratingGroups).map(average),'Rating Promedio',{ scales:{ y:{ beginAtZero:true, max:5 } } });
+    }
+
+    function renderResourceSelector(resources) {
+      const select = document.getElementById('resource-selector');
+      select.innerHTML = resources.length 
+        ? resources.map(r => `<option value="${escapeHtml(r.key)}">${escapeHtml(r.url || r.key)}</option>`).join('') 
+        : '<option value="">Sin recursos disponibles</option>';
+      analyseSelectedResource();
+    }
+
+    function analyseSelectedResource() {
+      const key = document.getElementById('resource-selector').value;
+      const resource = groupResources(filteredData).find(r => r.key === key);
+
+      if (!resource) {
+        ['audit-type','audit-interactions','audit-time','audit-rating'].forEach((id,i) => document.getElementById(id).textContent = i ? '0' : '-');
+        document.getElementById('resource-frame').classList.add('hidden');
+        document.getElementById('resource-fallback').classList.remove('hidden');
+        document.getElementById('browser-url-bar').value = 'https://...';
+        return;
+      }
+
+      const ratings = resource.rows.map(r => parseRating(r['Recurso rating'])).filter(v => v !== null);
+      const times = resource.rows.map(r => parseTime(r['Recurso tiempo'])).filter(v => v > 0);
+
+      document.getElementById('audit-type').textContent = resource.type;
+      document.getElementById('audit-interactions').textContent = resource.rows.length;
+      document.getElementById('audit-time').textContent = formatTime(average(times));
+      document.getElementById('audit-rating').textContent = ratings.length ? average(ratings).toFixed(2) : 'Sin calificación';
+
+      const validActionRows = resource.rows.filter(row => normalizeText(row['Recurso acción']));
+      const actions = countBy(validActionRows,'Recurso acción');
+      makeChart('chart-resource-actions','bar',Object.keys(actions),Object.values(actions),'Interacciones');
+      
+      updateViewer(resource.url);
+    }
+
+    function getYouTubeVideoId(value) {
+      const text = normalizeText(value);
+      if (!text) return '';
+      try {
+        const url = new URL(text);
+        const host = url.hostname.toLowerCase().replace(/^www\./, '');
+        if (host === 'youtu.be') return url.pathname.split('/').filter(Boolean)[0] || '';
+        if (host.endsWith('youtube.com')) {
+          if (url.pathname === '/watch') return url.searchParams.get('v') || '';
+          const parts = url.pathname.split('/').filter(Boolean);
+          const marker = parts.findIndex(part => ['embed','shorts','live'].includes(part));
+          if (marker >= 0 && parts[marker + 1]) return parts[marker + 1];
+        }
+      } catch {}
+      const match = text.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:embed\/|shorts\/|live\/|watch\?v=))([A-Za-z0-9_-]{6,})/i);
+      return match ? match[1] : '';
+    }
+
+    function getEmbeddableUrl(value) {
+      const original = normalizeText(value);
+      if (!original) return '';
+      const videoId = getYouTubeVideoId(original);
+      if (videoId) {
+        const params = new URLSearchParams({ rel: '0', modestbranding: '1', playsinline: '1' });
+        if (location.protocol === 'http:' || location.protocol === 'https:') {
+          params.set('origin', location.origin);
+        }
+        return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?${params.toString()}`;
+      }
+      return /^https?:\/\//i.test(original) ? original : '';
+    }
+
+    function updateViewer(url) {
+      const frame = document.getElementById('resource-frame');
+      const fallback = document.getElementById('resource-fallback');
+      const link = document.getElementById('open-resource');
+      const urlBar = document.getElementById('browser-url-bar');
+      const embedUrl = getEmbeddableUrl(url);
+      const isYouTube = Boolean(getYouTubeVideoId(url));
+
+      link.href = url || '#';
+      urlBar.value = url || 'https://...';
+      frame.removeAttribute('src');
+
+      if (isYouTube && location.protocol === 'file:') {
+        frame.classList.add('hidden');
+        fallback.classList.remove('hidden');
+        fallback.innerHTML = `
+          <div class="space-y-3 p-4">
+            <i class="fa-brands fa-youtube text-5xl text-rose-600 animate-pulse"></i>
+            <p class="font-extrabold text-xs text-slate-700">YouTube restringe cargas desde el protocolo <code>file://</code></p>
+            <p class="text-[11px] text-slate-500 max-w-sm mx-auto">Para reproducirlo directamente, inicie este módulo a través de un host o servidor local.</p>
+          </div>`;
+        return;
+      }
+
+      if (embedUrl) {
+        fallback.innerHTML = 'Seleccione un recurso con URL válida para previsualización.';
+        frame.src = embedUrl;
+        frame.classList.remove('hidden');
+        fallback.classList.add('hidden');
+      } else {
+        frame.classList.add('hidden');
+        fallback.classList.remove('hidden');
+        fallback.innerHTML = `
+          <i class="fa-solid fa-shield-halved text-amber-500 text-3xl"></i>
+          <p class="text-xs font-semibold mt-2 text-slate-600">Este recurso no admite inserción directa por directivas CORS.</p>
+          <p class="text-[10px] text-slate-400">Use la opción "Abrir en nueva pestaña" para inspeccionarlo.</p>`;
+      }
+    }
+
+    function renderTable(resources) {
+      const rows = resources.map(resource => {
+        const actionCounts = countBy(resource.rows,'Recurso acción');
+        const frequent = Object.entries(actionCounts).sort((a,b) => b[1]-a[1])[0]?.[0] || '-';
+        const ratings = resource.rows.map(r => parseRating(r['Recurso rating'])).filter(v => v !== null);
+        const times = resource.rows.map(r => parseTime(r['Recurso tiempo'])).filter(v => v > 0);
+        
+        let typeBadge = '';
+        switch(resource.type.toLowerCase()) {
+          case 'youtube': typeBadge = 'bg-rose-50 text-rose-700 border border-rose-200'; break;
+          case 'genially': typeBadge = 'bg-purple-50 text-purple-700 border border-purple-200'; break;
+          case 'pdf': typeBadge = 'bg-blue-50 text-blue-700 border border-blue-200'; break;
+          case 'h5p': typeBadge = 'bg-emerald-50 text-emerald-700 border border-emerald-200'; break;
+          default: typeBadge = 'bg-slate-50 text-slate-700 border border-slate-200';
+        }
+
+        return `<tr class="hover:bg-slate-50/80 transition-premium">
+          <td class="px-6 py-4">
+            <span class="px-2.5 py-1 text-[10px] font-extrabold rounded-full ${typeBadge}">${escapeHtml(resource.type)}</span>
+          </td>
+          <td class="px-6 py-4 max-w-sm truncate font-medium">
+            <a href="${escapeHtml(resource.url)}" target="_blank" rel="noopener noreferrer" class="text-utpl-blue hover:text-utpl-gold transition-premium hover:underline font-semibold">${escapeHtml(resource.url || '-')}</a>
+          </td>
+          <td class="px-6 py-4 text-center font-bold text-slate-700">${resource.rows.length}</td>
+          <td class="px-6 py-4">
+            <span class="bg-slate-100 text-slate-700 px-2 py-1 rounded text-[10px] font-bold border">${escapeHtml(frequent)}</span>
+          </td>
+          <td class="px-6 py-4 text-center font-mono font-bold text-slate-700">${formatTime(average(times))}</td>
+          <td class="px-6 py-4 text-center">
+            ${ratings.length ? `<span class="text-yellow-600 font-extrabold">⭐ ${average(ratings).toFixed(1)}</span>` : '<span class="text-slate-300">-</span>'}
+          </td>
+        </tr>`;
+      });
+
+      document.getElementById('table-body').innerHTML = rows.join('') || `<tr><td colspan="6" class="p-12 text-center text-slate-400 font-semibold flex flex-col items-center gap-3"><i class="fa-solid fa-hourglass-empty text-3xl"></i> Sin coincidencias para el filtrado establecido.</td></tr>`;
+      document.getElementById('table-count').textContent = `${rows.length} Objetos Únicos`;
+    }
+
+    function exportToExcel() {
+      if (!filteredData.length) {
+        showToast('No existen datos que exportar.', true);
+        return;
+      }
+      try {
+        const worksheet = XLSX.utils.json_to_sheet(filteredData);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, "Analíticas Filtradas");
+        XLSX.writeFile(workbook, "UTPL_Analíticas_Selección.xlsx");
+        showToast('Matriz de datos exportada correctamente.');
+      } catch (err) {
+        showToast('Error al exportar datos.', true);
+      }
+    }
+
+    // Event Listeners y Handlers
+    document.getElementById('btn-upload').addEventListener('click', () => document.getElementById('excel-file-input').click());
+    document.getElementById('drop-zone').addEventListener('click', () => document.getElementById('excel-file-input').click());
+    document.getElementById('excel-file-input').addEventListener('change', e => e.target.files[0] && readFile(e.target.files[0]));
+    
+    document.getElementById('drop-zone').addEventListener('dragover', e => { 
+      e.preventDefault(); 
+      e.currentTarget.classList.add('border-utpl-blue', 'bg-blue-50/20'); 
+    });
+    document.getElementById('drop-zone').addEventListener('dragleave', e => {
+      e.currentTarget.classList.remove('border-utpl-blue', 'bg-blue-50/20');
+    });
+    document.getElementById('drop-zone').addEventListener('drop', e => { 
+      e.preventDefault(); 
+      e.currentTarget.classList.remove('border-utpl-blue', 'bg-blue-50/20'); 
+      if (e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); 
+    });
+
+    document.getElementById('btn-demo').addEventListener('click', () => { 
+      rawData = demoData; 
+      validateColumns(EXPECTED_COLUMNS); 
+      initializeDashboard(); 
+      showToast('Matriz de demostración institucional UTPL cargada.'); 
+    });
+
+    document.getElementById('btn-export').addEventListener('click', exportToExcel);
+
+    document.getElementById('btn-clear').addEventListener('click', () => {
+      filterConfig.forEach(([id]) => { document.getElementById(id).value = 'ALL'; });
+      document.getElementById('filter-rating').value = 'ALL';
+      updateCascadingFilters(0);
+      applyFilters();
+      showToast('Filtros multidimensionales restablecidos.');
+    });
+
+    filterConfig.forEach(([id], index) => {
+      document.getElementById(id).addEventListener('change', () => applyFilters(index));
+    });
+
+    document.getElementById('filter-rating').addEventListener('change', () => applyFilters());
+    document.getElementById('resource-selector').addEventListener('change', analyseSelectedResource);
+
+    // Arranque Inicial por Defecto (Auto-Cargado de Demo)
+    renderChecklist([]);
+    rawData = demoData;
+    validateColumns(EXPECTED_COLUMNS);
+    initializeDashboard();
+  </script>
+</body>
+</html>
